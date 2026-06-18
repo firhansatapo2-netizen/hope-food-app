@@ -1,22 +1,28 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: HopeFood Food Delivery API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
-    description: Health operations
+  - name: auth
+  - name: admin
+  - name: restaurants
+  - name: menu
+  - name: orders
+  - name: riders
+  - name: customers
+  - name: earnings
+  - name: claims
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +30,1563 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # Auth
+  /auth/register/customer:
+    post:
+      operationId: registerCustomer
+      tags: [auth]
+      summary: Register customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerRegisterInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+
+  /auth/register/rider:
+    post:
+      operationId: registerRider
+      tags: [auth]
+      summary: Register rider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RiderRegisterInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+
+  /auth/register/restaurant:
+    post:
+      operationId: registerRestaurant
+      tags: [auth]
+      summary: Register restaurant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RestaurantRegisterInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login (any role)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+
+  # Admin
+  /admin/riders:
+    get:
+      operationId: adminGetRiders
+      tags: [admin]
+      summary: Get all rider applications
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, approved, rejected]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RiderProfile"
+
+  /admin/riders/{id}/approve:
+    patch:
+      operationId: adminApproveRider
+      tags: [admin]
+      summary: Approve rider
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApprovalInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiderProfile"
+
+  /admin/restaurants:
+    get:
+      operationId: adminGetRestaurants
+      tags: [admin]
+      summary: Get all restaurant applications
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, approved, rejected]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RestaurantProfile"
+
+  /admin/restaurants/{id}/approve:
+    patch:
+      operationId: adminApproveRestaurant
+      tags: [admin]
+      summary: Approve restaurant
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApprovalInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestaurantProfile"
+
+  /admin/stats:
+    get:
+      operationId: adminGetStats
+      tags: [admin]
+      summary: Admin dashboard stats
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminStats"
+
+  /admin/orders:
+    get:
+      operationId: adminGetOrders
+      tags: [admin]
+      summary: Get all orders for admin
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+
+  # Restaurants
+  /restaurants:
+    get:
+      operationId: getRestaurants
+      tags: [restaurants]
+      summary: List approved restaurants (for customers)
+      parameters:
+        - name: lat
+          in: query
+          schema:
+            type: number
+        - name: lng
+          in: query
+          schema:
+            type: number
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RestaurantProfile"
+
+  /restaurants/{id}:
+    get:
+      operationId: getRestaurant
+      tags: [restaurants]
+      summary: Get restaurant details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestaurantProfile"
+
+  /restaurants/me:
+    get:
+      operationId: getMyRestaurant
+      tags: [restaurants]
+      summary: Get my restaurant profile
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestaurantProfile"
+    patch:
+      operationId: updateMyRestaurant
+      tags: [restaurants]
+      summary: Update my restaurant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RestaurantUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestaurantProfile"
+
+  /restaurants/me/bank:
+    patch:
+      operationId: updateRestaurantBank
+      tags: [restaurants]
+      summary: Update restaurant bank account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BankAccountInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestaurantProfile"
+
+  /restaurants/me/earnings:
+    get:
+      operationId: getRestaurantEarnings
+      tags: [earnings]
+      summary: Get restaurant earnings summary
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [daily, weekly, monthly]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EarningsSummary"
+
+  /restaurants/me/withdraw:
+    post:
+      operationId: restaurantWithdraw
+      tags: [earnings]
+      summary: Request withdrawal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WithdrawInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WithdrawResult"
+
+  # Menu
+  /restaurants/me/menu:
+    get:
+      operationId: getMyMenu
+      tags: [menu]
+      summary: Get my restaurant menu items
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MenuItem"
+    post:
+      operationId: createMenuItem
+      tags: [menu]
+      summary: Create menu item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MenuItemInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MenuItem"
+
+  /restaurants/{restaurantId}/menu:
+    get:
+      operationId: getRestaurantMenu
+      tags: [menu]
+      summary: Get restaurant menu (for customers)
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MenuItem"
+
+  /restaurants/me/menu/{id}:
+    patch:
+      operationId: updateMenuItem
+      tags: [menu]
+      summary: Update menu item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MenuItemUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MenuItem"
+    delete:
+      operationId: deleteMenuItem
+      tags: [menu]
+      summary: Delete menu item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # Orders
+  /orders:
+    post:
+      operationId: createOrder
+      tags: [orders]
+      summary: Customer creates order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+    get:
+      operationId: getOrders
+      tags: [orders]
+      summary: Get orders (customer or restaurant context)
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [customer, restaurant, rider]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+
+  /orders/{id}:
+    get:
+      operationId: getOrder
+      tags: [orders]
+      summary: Get order details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /orders/{id}/accept:
+    patch:
+      operationId: acceptOrder
+      tags: [orders]
+      summary: Restaurant accepts order
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /orders/{id}/preparing:
+    patch:
+      operationId: orderPreparing
+      tags: [orders]
+      summary: Restaurant marks order as preparing
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /orders/{id}/call-rider:
+    patch:
+      operationId: callRider
+      tags: [orders]
+      summary: Restaurant calls rider (food nearly ready)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /orders/{id}/pickup:
+    patch:
+      operationId: riderPickup
+      tags: [orders]
+      summary: Rider picks up order
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /orders/{id}/deliver:
+    patch:
+      operationId: riderDeliver
+      tags: [orders]
+      summary: Rider marks order delivered
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /orders/{id}/cancel:
+    patch:
+      operationId: cancelOrder
+      tags: [orders]
+      summary: Cancel order
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  # Rider available jobs
+  /rider/available-jobs:
+    get:
+      operationId: getAvailableJobs
+      tags: [riders]
+      summary: Get available delivery jobs
+      parameters:
+        - name: lat
+          in: query
+          schema:
+            type: number
+        - name: lng
+          in: query
+          schema:
+            type: number
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+
+  /rider/accept-job/{orderId}:
+    patch:
+      operationId: riderAcceptJob
+      tags: [riders]
+      summary: Rider accepts a delivery job
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /rider/batch-jobs:
+    get:
+      operationId: getRiderBatchJobs
+      tags: [riders]
+      summary: Get rider current batch jobs
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+
+  /rider/share-job/{orderId}:
+    post:
+      operationId: shareJob
+      tags: [riders]
+      summary: Share job with nearby rider
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShareJobInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /rider/me:
+    get:
+      operationId: getMyRiderProfile
+      tags: [riders]
+      summary: Get rider profile
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiderProfile"
+    patch:
+      operationId: updateRiderProfile
+      tags: [riders]
+      summary: Update rider profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RiderUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiderProfile"
+
+  /rider/me/bank:
+    patch:
+      operationId: updateRiderBank
+      tags: [riders]
+      summary: Update rider bank account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BankAccountInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiderProfile"
+
+  /rider/me/earnings:
+    get:
+      operationId: getRiderEarnings
+      tags: [earnings]
+      summary: Get rider earnings summary
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [daily, weekly, monthly]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EarningsSummary"
+
+  /rider/me/withdraw:
+    post:
+      operationId: riderWithdraw
+      tags: [earnings]
+      summary: Rider withdrawal request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WithdrawInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WithdrawResult"
+
+  /rider/me/reviews:
+    get:
+      operationId: getRiderReviews
+      tags: [riders]
+      summary: Get rider reviews
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Review"
+
+  /rider/nearby:
+    get:
+      operationId: getNearbyRiders
+      tags: [riders]
+      summary: Get nearby riders for job sharing
+      parameters:
+        - name: lat
+          in: query
+          required: true
+          schema:
+            type: number
+        - name: lng
+          in: query
+          required: true
+          schema:
+            type: number
+        - name: radius
+          in: query
+          schema:
+            type: number
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RiderProfile"
+
+  # Customer
+  /customer/me:
+    get:
+      operationId: getMyCustomerProfile
+      tags: [customers]
+      summary: Get customer profile
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerProfile"
+    patch:
+      operationId: updateCustomerProfile
+      tags: [customers]
+      summary: Update customer profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerProfile"
+
+  /customer/orders:
+    get:
+      operationId: getCustomerOrders
+      tags: [customers]
+      summary: Get customer order history
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+
+  /customer/orders/{id}/review:
+    post:
+      operationId: submitReview
+      tags: [customers]
+      summary: Submit review after delivery
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Review"
+
+  # Claims
+  /claims:
+    post:
+      operationId: createClaim
+      tags: [claims]
+      summary: Submit a claim (food / distance)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClaimInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Claim"
+    get:
+      operationId: getClaims
+      tags: [claims]
+      summary: Get claims for current user
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Claim"
+
+  /admin/claims:
+    get:
+      operationId: adminGetClaims
+      tags: [admin]
+      summary: Get all claims (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Claim"
+
+  /admin/claims/{id}/resolve:
+    patch:
+      operationId: adminResolveClaim
+      tags: [admin]
+      summary: Admin resolves a claim
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClaimResolveInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Claim"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    AuthResponse:
+      type: object
+      required: [token, role, userId]
+      properties:
+        token:
+          type: string
+        role:
+          type: string
+          enum: [customer, rider, restaurant, admin]
+        userId:
+          type: integer
+        status:
+          type: string
+
+    LoginInput:
+      type: object
+      required: [email, password, role]
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+        role:
+          type: string
+          enum: [customer, rider, restaurant, admin]
+
+    CustomerRegisterInput:
+      type: object
+      required: [email, password, name, phone]
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+        name:
+          type: string
+        phone:
+          type: string
+
+    RiderRegisterInput:
+      type: object
+      required: [email, password, name, phone, licensePlate, idCardUrl, profilePhotoUrl, facePhotoUrl]
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+        name:
+          type: string
+        phone:
+          type: string
+        licensePlate:
+          type: string
+        idCardUrl:
+          type: string
+        profilePhotoUrl:
+          type: string
+        facePhotoUrl:
+          type: string
+        bankName:
+          type: ["string", "null"]
+        bankAccountNumber:
+          type: ["string", "null"]
+
+    RestaurantRegisterInput:
+      type: object
+      required: [email, password, ownerName, restaurantName, address, phone, photoUrl, lat, lng]
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+        ownerName:
+          type: string
+        restaurantName:
+          type: string
+        address:
+          type: string
+        phone:
+          type: string
+        photoUrl:
+          type: string
+        lat:
+          type: number
+        lng:
+          type: number
+
+    ApprovalInput:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [approved, rejected]
+        reason:
+          type: ["string", "null"]
+
+    RestaurantProfile:
+      type: object
+      required: [id, restaurantName, ownerName, address, phone, status, email]
+      properties:
+        id:
+          type: integer
+        restaurantName:
+          type: string
+        ownerName:
+          type: string
+        address:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        photoUrl:
+          type: ["string", "null"]
+        lat:
+          type: ["number", "null"]
+        lng:
+          type: ["number", "null"]
+        status:
+          type: string
+          enum: [pending, approved, rejected, suspended]
+        rating:
+          type: ["number", "null"]
+        totalOrders:
+          type: ["integer", "null"]
+        bankName:
+          type: ["string", "null"]
+        bankAccountNumber:
+          type: ["string", "null"]
+        balance:
+          type: ["number", "null"]
+        createdAt:
+          type: string
+
+    RestaurantUpdate:
+      type: object
+      properties:
+        restaurantName:
+          type: ["string", "null"]
+        address:
+          type: ["string", "null"]
+        phone:
+          type: ["string", "null"]
+        photoUrl:
+          type: ["string", "null"]
+        lat:
+          type: ["number", "null"]
+        lng:
+          type: ["number", "null"]
+
+    BankAccountInput:
+      type: object
+      required: [bankName, bankAccountNumber, accountName]
+      properties:
+        bankName:
+          type: string
+        bankAccountNumber:
+          type: string
+        accountName:
+          type: string
+
+    RiderProfile:
+      type: object
+      required: [id, name, phone, email, status, licensePlate]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        licensePlate:
+          type: string
+        idCardUrl:
+          type: ["string", "null"]
+        profilePhotoUrl:
+          type: ["string", "null"]
+        facePhotoUrl:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pending, approved, rejected, suspended]
+        rating:
+          type: ["number", "null"]
+        totalDeliveries:
+          type: ["integer", "null"]
+        bankName:
+          type: ["string", "null"]
+        bankAccountNumber:
+          type: ["string", "null"]
+        balance:
+          type: ["number", "null"]
+        isOnline:
+          type: ["boolean", "null"]
+        currentLat:
+          type: ["number", "null"]
+        currentLng:
+          type: ["number", "null"]
+        createdAt:
+          type: string
+
+    RiderUpdate:
+      type: object
+      properties:
+        name:
+          type: ["string", "null"]
+        phone:
+          type: ["string", "null"]
+        profilePhotoUrl:
+          type: ["string", "null"]
+        isOnline:
+          type: ["boolean", "null"]
+        currentLat:
+          type: ["number", "null"]
+        currentLng:
+          type: ["number", "null"]
+
+    CustomerProfile:
+      type: object
+      required: [id, name, phone, email]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        profilePhotoUrl:
+          type: ["string", "null"]
+        defaultAddress:
+          type: ["string", "null"]
+        defaultLat:
+          type: ["number", "null"]
+        defaultLng:
+          type: ["number", "null"]
+        createdAt:
+          type: string
+
+    CustomerUpdate:
+      type: object
+      properties:
+        name:
+          type: ["string", "null"]
+        phone:
+          type: ["string", "null"]
+        profilePhotoUrl:
+          type: ["string", "null"]
+        defaultAddress:
+          type: ["string", "null"]
+        defaultLat:
+          type: ["number", "null"]
+        defaultLng:
+          type: ["number", "null"]
+
+    MenuItem:
+      type: object
+      required: [id, restaurantId, name, price, available]
+      properties:
+        id:
+          type: integer
+        restaurantId:
+          type: integer
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        price:
+          type: number
+        imageUrl:
+          type: ["string", "null"]
+        category:
+          type: ["string", "null"]
+        available:
+          type: boolean
+
+    MenuItemInput:
+      type: object
+      required: [name, price]
+      properties:
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        price:
+          type: number
+        imageUrl:
+          type: ["string", "null"]
+        category:
+          type: ["string", "null"]
+
+    MenuItemUpdate:
+      type: object
+      properties:
+        name:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        price:
+          type: ["number", "null"]
+        imageUrl:
+          type: ["string", "null"]
+        category:
+          type: ["string", "null"]
+        available:
+          type: ["boolean", "null"]
+
+    OrderItem:
+      type: object
+      required: [menuItemId, name, quantity, price]
+      properties:
+        menuItemId:
+          type: integer
+        name:
+          type: string
+        quantity:
+          type: integer
+        price:
+          type: number
+
+    Order:
+      type: object
+      required: [id, customerId, restaurantId, status, paymentMethod, totalAmount, deliveryAddress, deliveryLat, deliveryLng, createdAt]
+      properties:
+        id:
+          type: integer
+        customerId:
+          type: integer
+        restaurantId:
+          type: integer
+        riderId:
+          type: ["integer", "null"]
+        status:
+          type: string
+          enum: [pending, accepted, preparing, calling_rider, picked_up, delivered, cancelled]
+        paymentMethod:
+          type: string
+          enum: [qr, cash, credit_card]
+        totalAmount:
+          type: number
+        deliveryFee:
+          type: number
+        platformFee:
+          type: number
+        deliveryAddress:
+          type: string
+        deliveryLat:
+          type: number
+        deliveryLng:
+          type: number
+        customerName:
+          type: ["string", "null"]
+        customerPhone:
+          type: ["string", "null"]
+        noteToRider:
+          type: ["string", "null"]
+        noteToRestaurant:
+          type: ["string", "null"]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItem"
+        restaurantName:
+          type: ["string", "null"]
+        restaurantPhotoUrl:
+          type: ["string", "null"]
+        restaurantLat:
+          type: ["number", "null"]
+        restaurantLng:
+          type: ["number", "null"]
+        riderName:
+          type: ["string", "null"]
+        riderPhone:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: ["string", "null"]
+
+    OrderInput:
+      type: object
+      required: [restaurantId, items, paymentMethod, deliveryAddress, deliveryLat, deliveryLng]
+      properties:
+        restaurantId:
+          type: integer
+        items:
+          type: array
+          items:
+            type: object
+            required: [menuItemId, quantity]
+            properties:
+              menuItemId:
+                type: integer
+              quantity:
+                type: integer
+        paymentMethod:
+          type: string
+          enum: [qr, cash, credit_card]
+        deliveryAddress:
+          type: string
+        deliveryLat:
+          type: number
+        deliveryLng:
+          type: number
+        customerName:
+          type: ["string", "null"]
+        customerPhone:
+          type: ["string", "null"]
+        noteToRider:
+          type: ["string", "null"]
+        noteToRestaurant:
+          type: ["string", "null"]
+
+    CancelInput:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+
+    ShareJobInput:
+      type: object
+      required: [targetRiderId]
+      properties:
+        targetRiderId:
+          type: integer
+
+    EarningsSummary:
+      type: object
+      required: [totalEarnings, totalOrders, period]
+      properties:
+        totalEarnings:
+          type: number
+        totalOrders:
+          type: integer
+        period:
+          type: string
+        balance:
+          type: number
+        dailyBreakdown:
+          type: array
+          items:
+            type: object
+            required: [date, amount, orders]
+            properties:
+              date:
+                type: string
+              amount:
+                type: number
+              orders:
+                type: integer
+
+    WithdrawInput:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          type: number
+
+    WithdrawResult:
+      type: object
+      required: [success, amount, newBalance]
+      properties:
+        success:
+          type: boolean
+        amount:
+          type: number
+        newBalance:
+          type: number
+        message:
+          type: string
+
+    Review:
+      type: object
+      required: [id, orderId, rating, createdAt]
+      properties:
+        id:
+          type: integer
+        orderId:
+          type: integer
+        customerId:
+          type: integer
+        riderId:
+          type: ["integer", "null"]
+        restaurantId:
+          type: ["integer", "null"]
+        rating:
+          type: integer
+        comment:
+          type: ["string", "null"]
+        customerName:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    ReviewInput:
+      type: object
+      required: [rating]
+      properties:
+        rating:
+          type: integer
+        comment:
+          type: ["string", "null"]
+        riderRating:
+          type: ["integer", "null"]
+        riderComment:
+          type: ["string", "null"]
+
+    Claim:
+      type: object
+      required: [id, type, description, status, createdAt]
+      properties:
+        id:
+          type: integer
+        orderId:
+          type: ["integer", "null"]
+        claimantRole:
+          type: string
+          enum: [rider, restaurant, customer]
+        type:
+          type: string
+          enum: [food_quality, wrong_item, missing_item, distance, wrong_pin, other]
+        description:
+          type: string
+        evidenceUrl:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pending, investigating, resolved, rejected]
+        resolution:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    ClaimInput:
+      type: object
+      required: [type, description]
+      properties:
+        orderId:
+          type: ["integer", "null"]
+        type:
+          type: string
+          enum: [food_quality, wrong_item, missing_item, distance, wrong_pin, other]
+        description:
+          type: string
+        evidenceUrl:
+          type: ["string", "null"]
+
+    ClaimResolveInput:
+      type: object
+      required: [status, resolution]
+      properties:
+        status:
+          type: string
+          enum: [resolved, rejected]
+        resolution:
+          type: string
+
+    AdminStats:
+      type: object
+      required: [totalOrders, totalRestaurants, totalRiders, totalCustomers, pendingRestaurants, pendingRiders, todayRevenue, totalRevenue]
+      properties:
+        totalOrders:
+          type: integer
+        totalRestaurants:
+          type: integer
+        totalRiders:
+          type: integer
+        totalCustomers:
+          type: integer
+        pendingRestaurants:
+          type: integer
+        pendingRiders:
+          type: integer
+        todayRevenue:
+          type: number
+        totalRevenue:
+          type: number

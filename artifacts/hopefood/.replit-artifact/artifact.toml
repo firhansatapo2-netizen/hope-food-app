@@ -1,0 +1,27 @@
+kind = "mobile"
+previewPath = "/"
+title = "HopeFood - Food Delivery"
+version = "1.0.0"
+id = "artifacts/hopefood"
+router = "expo-domain"
+
+[[integratedSkills]]
+name = "expo"
+version = "1.0.0"
+
+[[services]]
+ensurePreviewReachable = "/status"
+name = "expo"
+paths = [ "/" ]
+localPort = 19668
+
+[services.development]
+run = "pnpm --filter @workspace/hopefood run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/hopefood", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/hopefood", "run", "serve" ]
+
+[services.env]
+PORT = "19668"
+BASE_PATH = "/"
