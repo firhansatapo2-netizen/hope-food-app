@@ -12,7 +12,7 @@ export default function PinScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { items, total, clearCart } = useCart();
-  const { token } = useAuth();
+  const { firebaseUser } = useAuth();
   const params = useLocalSearchParams<{ name: string; phone: string; noteRider: string; noteRest: string; payMethod: string; restaurantId: string }>();
   const [address, setAddress] = useState("");
   const [loading, setLoading] = useState(false);
@@ -26,7 +26,7 @@ export default function PinScreen() {
       const orderItems = items.map(i => ({ menuItemId: i.menuItemId, quantity: i.quantity }));
       const res = await fetch(`https://${domain}/api/orders`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await firebaseUser?.getIdToken()}` },
         body: JSON.stringify({
           restaurantId: parseInt(params.restaurantId || "1"),
           items: orderItems,

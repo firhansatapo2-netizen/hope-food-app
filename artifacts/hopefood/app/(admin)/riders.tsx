@@ -1,27 +1,77 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Platform, ActivityIndicator, RefreshControl, Alert } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useAdminGetRiders, useAdminApproveRider, getAdminGetRidersQueryKey } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { collection, query, where, getDocs, doc, updateDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 import { useTheme } from "@/contexts/ThemeContext";
 
 const ACCENT = "#34D399";
 
+interface Rider {
+  uid: string;
+  name: string;
+  email: string;
+  phone: string;
+  licensePlate: string;
+  accountStatus: string;
+  createdAt: any;
+  rating?: number;
+  totalDeliveries?: number;
+}
+
 export default function AdminRiders() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const qc = useQueryClient();
   const [filter, setFilter] = useState("pending");
+  const [riders, setRiders] = useState<Rider[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const { data: riders, isLoading, refetch, isRefetching } = useAdminGetRiders({ status: filter as any }, { query: { refetchInterval: 20000 } });
-  const approve = useAdminApproveRider();
+  const fetchRiders = useCallback(async (showRefresh = false) => {
+    if (showRefresh) setIsRefreshing(true);
+    else setIsLoading(true);
+    try {
+      const q = query(collection(db, "users"), where("role", "==", "rider"));
+      const snap = await getDocs(q);
+      const all = snap.docs.map(d => ({ uid: d.id, ...d.data() } as Rider));
+      const data = all.filter(r => r.accountStatus === filter);
+      data.sort((a, b) => {
+        const ta = a.createdAt?.seconds ?? 0;
+        const tb = b.createdAt?.seconds ?? 0;
+        return tb - ta;
+      });
+      setRiders(data);
+    } catch (e) {
+      console.warn("fetch riders error", e);
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
+  }, [filter]);
 
-  const handleApprove = (id: number, name: string) => {
-    Alert.alert("อนุมัติไรเดอร์", `อนุมัติ "${name}" เข้าระบบ?`, [
-      { text: "ปฏิเสธ", style: "destructive", onPress: async () => { await approve.mutateAsync({ id, data: { status: "rejected" } }); qc.invalidateQueries({ queryKey: getAdminGetRidersQueryKey({ status: filter as any }) }); } },
-      { text: "อนุมัติ", onPress: async () => { await approve.mutateAsync({ id, data: { status: "approved" } }); qc.invalidateQueries({ queryKey: getAdminGetRidersQueryKey({ status: filter as any }) }); } },
-    ]);
+  useEffect(() => { fetchRiders(); }, [fetchRiders]);
+
+  const handleDecision = (uid: string, name: string, status: "approved" | "rejected") => {
+    Alert.alert(
+      status === "approved" ? "อนุมัติไรเดอร์" : "ปฏิเสธไรเดอร์",
+      `${status === "approved" ? "อนุมัติ" : "ปฏิเสธ"} "${name}"?`,
+      [
+        { text: "ยกเลิก", style: "cancel" },
+        {
+          text: status === "approved" ? "อนุมัติ" : "ปฏิเสธ",
+          style: status === "rejected" ? "destructive" : "default",
+          onPress: async () => {
+            try {
+              await updateDoc(doc(db, "users", uid), { accountStatus: status });
+              setRiders(prev => prev.filter(r => r.uid !== uid));
+            } catch (e) {
+              Alert.alert("เกิดข้อผิดพลาด", "กรุณาลองใหม่อีกครั้ง");
+            }
+          }
+        },
+      ]
+    );
   };
 
   return (
@@ -38,12 +88,18 @@ export default function AdminRiders() {
         ))}
       </View>
 
-      {isLoading ? <View style={styles.center}><ActivityIndicator color={ACCENT} /></View> : (
-        <ScrollView contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + (Platform.OS === "web" ? 34 : 100) }]} refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={ACCENT} />}>
-          {(!riders || riders.length === 0) ? (
-            <View style={styles.empty}><Feather name="users" size={48} color={colors.mutedForeground} /><Text style={[styles.emptyText, { color: colors.textSecondary }]}>ไม่มีข้อมูล</Text></View>
+      {isLoading ? <View style={styles.center}><ActivityIndicator color={ACCENT} size="large" /></View> : (
+        <ScrollView
+          contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + (Platform.OS === "web" ? 34 : 100) }]}
+          refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => fetchRiders(true)} tintColor={ACCENT} />}
+        >
+          {riders.length === 0 ? (
+            <View style={styles.empty}>
+              <Feather name="navigation" size={48} color={colors.mutedForeground} />
+              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>ไม่มีไรเดอร์{filter === "pending" ? "รอนุมัติ" : filter === "approved" ? "ที่อนุมัติแล้ว" : "ที่ถูกปฏิเสธ"}</Text>
+            </View>
           ) : riders.map(rider => (
-            <View key={rider.id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View key={rider.uid} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={styles.cardTop}>
                 <View style={[styles.avatar, { backgroundColor: ACCENT + "22" }]}>
                   <Feather name="user" size={22} color={ACCENT} />
@@ -52,27 +108,34 @@ export default function AdminRiders() {
                   <Text style={[styles.name, { color: colors.text }]}>{rider.name}</Text>
                   <Text style={[styles.email, { color: colors.textSecondary }]}>{rider.email}</Text>
                   <Text style={[styles.info, { color: colors.textSecondary }]}>ทะเบียน: {rider.licensePlate} · โทร: {rider.phone}</Text>
+                  {rider.rating !== undefined && (
+                    <View style={styles.statsRow}>
+                      <View style={[styles.statBadge, { backgroundColor: ACCENT + "18" }]}>
+                        <Feather name="star" size={11} color={ACCENT} />
+                        <Text style={[styles.statText, { color: ACCENT }]}>{(rider.rating).toFixed(1)}</Text>
+                      </View>
+                      <View style={[styles.statBadge, { backgroundColor: colors.primary + "18" }]}>
+                        <Feather name="package" size={11} color={colors.primary} />
+                        <Text style={[styles.statText, { color: colors.primary }]}>{rider.totalDeliveries ?? 0} งาน</Text>
+                      </View>
+                    </View>
+                  )}
                 </View>
               </View>
 
-              <View style={styles.docsRow}>
-                {[["บัตรประชาชน", rider.idCardUrl], ["รูปโปรไฟล์", rider.profilePhotoUrl], ["สแกนใบหน้า", rider.facePhotoUrl]].map(([label, url]) => (
-                  <View key={label as string} style={[styles.docBadge, { backgroundColor: url ? "#22C55E" + "22" : colors.muted, borderColor: url ? "#22C55E" + "44" : colors.border }]}>
-                    <Feather name={url ? "check" : "x"} size={10} color={url ? "#22C55E" : colors.mutedForeground} />
-                    <Text style={[styles.docLabel, { color: url ? "#22C55E" : colors.mutedForeground }]}>{label}</Text>
-                  </View>
-                ))}
-              </View>
-
-              <Text style={[styles.date, { color: colors.mutedForeground }]}>สมัคร: {new Date(rider.createdAt).toLocaleDateString("th-TH")}</Text>
+              {rider.createdAt && (
+                <Text style={[styles.date, { color: colors.mutedForeground }]}>
+                  สมัคร: {new Date(rider.createdAt.seconds * 1000).toLocaleDateString("th-TH")}
+                </Text>
+              )}
 
               {filter === "pending" && (
                 <View style={styles.actionRow}>
-                  <TouchableOpacity style={[styles.rejectBtn, { borderColor: colors.destructive }]} onPress={() => handleApprove(rider.id, rider.name)}>
+                  <TouchableOpacity style={[styles.rejectBtn, { borderColor: colors.destructive }]} onPress={() => handleDecision(rider.uid, rider.name, "rejected")}>
                     <Feather name="x" size={14} color={colors.destructive} />
                     <Text style={[styles.rejectText, { color: colors.destructive }]}>ปฏิเสธ</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={[styles.approveBtn, { backgroundColor: ACCENT }]} onPress={() => handleApprove(rider.id, rider.name)}>
+                  <TouchableOpacity style={[styles.approveBtn, { backgroundColor: ACCENT }]} onPress={() => handleDecision(rider.uid, rider.name, "approved")}>
                     <Feather name="check" size={14} color="#000" />
                     <Text style={styles.approveBtnText}>อนุมัติ</Text>
                   </TouchableOpacity>
@@ -102,9 +165,9 @@ const styles = StyleSheet.create({
   name: { fontSize: 16, fontFamily: "Inter_700Bold" },
   email: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
   info: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
-  docsRow: { flexDirection: "row", gap: 6, flexWrap: "wrap" },
-  docBadge: { flexDirection: "row", gap: 4, alignItems: "center", borderRadius: 8, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 4 },
-  docLabel: { fontSize: 11, fontFamily: "Inter_500Medium" },
+  statsRow: { flexDirection: "row", gap: 6, marginTop: 4 },
+  statBadge: { flexDirection: "row", gap: 4, alignItems: "center", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 3 },
+  statText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
   date: { fontSize: 12, fontFamily: "Inter_400Regular" },
   actionRow: { flexDirection: "row", gap: 8 },
   rejectBtn: { flex: 1, flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center", borderRadius: 12, borderWidth: 1, paddingVertical: 10 },

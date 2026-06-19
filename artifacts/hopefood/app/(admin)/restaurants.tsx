@@ -1,34 +1,78 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Platform, ActivityIndicator, RefreshControl, Alert } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useAdminGetRestaurants, useAdminApproveRestaurant, getAdminGetRestaurantsQueryKey } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { collection, query, where, getDocs, doc, updateDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 import { useTheme } from "@/contexts/ThemeContext";
 
 const ACCENT = "#F472B6";
 
+interface Restaurant {
+  uid: string;
+  restaurantName: string;
+  ownerName: string;
+  address: string;
+  phone: string;
+  email: string;
+  accountStatus: string;
+  createdAt: any;
+  rating?: number;
+  totalOrders?: number;
+}
+
 export default function AdminRestaurants() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const qc = useQueryClient();
   const [filter, setFilter] = useState("pending");
+  const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const { data: restaurants, isLoading, refetch, isRefetching } = useAdminGetRestaurants({ status: filter as any }, { query: { refetchInterval: 20000 } });
-  const approve = useAdminApproveRestaurant();
+  const fetchRestaurants = useCallback(async (showRefresh = false) => {
+    if (showRefresh) setIsRefreshing(true);
+    else setIsLoading(true);
+    try {
+      const q = query(collection(db, "users"), where("role", "==", "restaurant"));
+      const snap = await getDocs(q);
+      const all = snap.docs.map(d => ({ uid: d.id, ...d.data() } as Restaurant));
+      const data = all.filter(r => r.accountStatus === filter);
+      data.sort((a, b) => {
+        const ta = a.createdAt?.seconds ?? 0;
+        const tb = b.createdAt?.seconds ?? 0;
+        return tb - ta;
+      });
+      setRestaurants(data);
+    } catch (e) {
+      console.warn("fetch restaurants error", e);
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
+  }, [filter]);
 
-  const handleDecision = (id: number, name: string, status: "approved" | "rejected") => {
-    Alert.alert(status === "approved" ? "อนุมัติร้านค้า" : "ปฏิเสธร้านค้า", `${status === "approved" ? "อนุมัติ" : "ปฏิเสธ"} "${name}"?`, [
-      { text: "ยกเลิก", style: "cancel" },
-      {
-        text: status === "approved" ? "อนุมัติ" : "ปฏิเสธ",
-        style: status === "rejected" ? "destructive" : "default",
-        onPress: async () => {
-          await approve.mutateAsync({ id, data: { status } });
-          qc.invalidateQueries({ queryKey: getAdminGetRestaurantsQueryKey({ status: filter as any }) });
-        }
-      },
-    ]);
+  useEffect(() => { fetchRestaurants(); }, [fetchRestaurants]);
+
+  const handleDecision = (uid: string, name: string, status: "approved" | "rejected") => {
+    Alert.alert(
+      status === "approved" ? "อนุมัติร้านค้า" : "ปฏิเสธร้านค้า",
+      `${status === "approved" ? "อนุมัติ" : "ปฏิเสธ"} "${name}"?`,
+      [
+        { text: "ยกเลิก", style: "cancel" },
+        {
+          text: status === "approved" ? "อนุมัติ" : "ปฏิเสธ",
+          style: status === "rejected" ? "destructive" : "default",
+          onPress: async () => {
+            try {
+              await updateDoc(doc(db, "users", uid), { accountStatus: status });
+              setRestaurants(prev => prev.filter(r => r.uid !== uid));
+            } catch (e) {
+              Alert.alert("เกิดข้อผิดพลาด", "กรุณาลองใหม่อีกครั้ง");
+            }
+          }
+        },
+      ]
+    );
   };
 
   return (
@@ -45,12 +89,18 @@ export default function AdminRestaurants() {
         ))}
       </View>
 
-      {isLoading ? <View style={styles.center}><ActivityIndicator color={ACCENT} /></View> : (
-        <ScrollView contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + (Platform.OS === "web" ? 34 : 100) }]} refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={ACCENT} />}>
-          {(!restaurants || restaurants.length === 0) ? (
-            <View style={styles.empty}><Feather name="home" size={48} color={colors.mutedForeground} /><Text style={[styles.emptyText, { color: colors.textSecondary }]}>ไม่มีข้อมูล</Text></View>
+      {isLoading ? <View style={styles.center}><ActivityIndicator color={ACCENT} size="large" /></View> : (
+        <ScrollView
+          contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + (Platform.OS === "web" ? 34 : 100) }]}
+          refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => fetchRestaurants(true)} tintColor={ACCENT} />}
+        >
+          {restaurants.length === 0 ? (
+            <View style={styles.empty}>
+              <Feather name="home" size={48} color={colors.mutedForeground} />
+              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>ไม่มีร้านค้า{filter === "pending" ? "รอนุมัติ" : filter === "approved" ? "ที่อนุมัติแล้ว" : "ที่ถูกปฏิเสธ"}</Text>
+            </View>
           ) : restaurants.map(rest => (
-            <View key={rest.id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View key={rest.uid} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={styles.cardTop}>
                 <View style={[styles.avatar, { backgroundColor: ACCENT + "22" }]}>
                   <Feather name="home" size={22} color={ACCENT} />
@@ -63,15 +113,19 @@ export default function AdminRestaurants() {
                 </View>
               </View>
 
-              <Text style={[styles.date, { color: colors.mutedForeground }]}>สมัคร: {new Date(rest.createdAt).toLocaleDateString("th-TH")}</Text>
+              {rest.createdAt && (
+                <Text style={[styles.date, { color: colors.mutedForeground }]}>
+                  สมัคร: {new Date(rest.createdAt.seconds * 1000).toLocaleDateString("th-TH")}
+                </Text>
+              )}
 
               {filter === "pending" && (
                 <View style={styles.actionRow}>
-                  <TouchableOpacity style={[styles.rejectBtn, { borderColor: colors.destructive }]} onPress={() => handleDecision(rest.id, rest.restaurantName, "rejected")}>
+                  <TouchableOpacity style={[styles.rejectBtn, { borderColor: colors.destructive }]} onPress={() => handleDecision(rest.uid, rest.restaurantName, "rejected")}>
                     <Feather name="x" size={14} color={colors.destructive} />
                     <Text style={[styles.rejectText, { color: colors.destructive }]}>ปฏิเสธ</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={[styles.approveBtn, { backgroundColor: ACCENT }]} onPress={() => handleDecision(rest.id, rest.restaurantName, "approved")}>
+                  <TouchableOpacity style={[styles.approveBtn, { backgroundColor: ACCENT }]} onPress={() => handleDecision(rest.uid, rest.restaurantName, "approved")}>
                     <Feather name="check" size={14} color="#000" />
                     <Text style={styles.approveBtnText}>อนุมัติ</Text>
                   </TouchableOpacity>

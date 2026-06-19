@@ -15,7 +15,7 @@ const payIcons: Record<PayMethod, keyof typeof Feather.glyphMap> = { qr: "grid",
 export default function CheckoutScreen() {
   const { colors } = useTheme();
   const { items, total, restaurantId, restaurantName, clearCart } = useCart();
-  const { token } = useAuth();
+  const { firebaseUser } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
