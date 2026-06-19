@@ -55,8 +55,9 @@ export default function LoginScreen() {
       const msg = e?.message || "";
       if (msg.includes("invalid-credential") || msg.includes("wrong-password") || msg.includes("user-not-found")) {
         setError("อีเมลหรือรหัสผ่านไม่ถูกต้อง");
-      } else if (msg.includes("ไม่ใช่")) {
-        setError(msg);
+      } else if (msg.startsWith("NO_ROLE:")) {
+        const roleLabel = roleLabels[role] || role;
+        setError(`บัญชีนี้ยังไม่ได้สมัคร ${roleLabel} — กดปุ่ม "สมัครสมาชิก" ด้านล่างเพื่อเพิ่มบทบาทนี้`);
       } else {
         setError("เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่");
       }

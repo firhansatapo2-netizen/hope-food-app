@@ -59,6 +59,7 @@
     "@firebase/app": "^0.15.0",
     "@firebase/auth": "^1.13.3",
     "@firebase/firestore": "^4.16.0",
-    "firebase": "^12.15.0"
+    "firebase": "^12.15.0",
+    "react-native-webview": "^13.16.1"
   }
 }
