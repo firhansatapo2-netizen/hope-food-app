@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Platform, KeyboardAvoidingView, ScrollView } from "react-native";
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Platform, KeyboardAvoidingView, ScrollView, Alert } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -21,15 +21,15 @@ const roleColors: Record<string, string> = {
 };
 
 const demoCreds: Record<string, { email: string; password: string }> = {
-  customer: { email: "customer@test.com", password: "1234" },
-  rider: { email: "rider@test.com", password: "1234" },
-  restaurant: { email: "merchant@test.com", password: "1234" },
-  admin: { email: "admin@hope.com", password: "admin123" },
+  customer: { email: "customer@hopefood.app", password: "hope1234" },
+  rider: { email: "rider@hopefood.app", password: "hope1234" },
+  restaurant: { email: "merchant@hopefood.app", password: "hope1234" },
+  admin: { email: "admin@hopefood.app", password: "admin1234" },
 };
 
 export default function LoginScreen() {
   const { colors } = useTheme();
-  const { login } = useAuth();
+  const { loginWithEmail } = useAuth();
   const router = useRouter();
   const { role = "customer" } = useLocalSearchParams<{ role: string }>();
   const insets = useSafeAreaInsets();
@@ -46,25 +46,21 @@ export default function LoginScreen() {
     if (!email || !password) { setError("กรุณากรอกข้อมูลให้ครบ"); return; }
     setLoading(true); setError("");
     try {
-      const domain = process.env.EXPO_PUBLIC_DOMAIN || "localhost";
-      const res = await fetch(`https://${domain}/api/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, role }),
-      });
-      const data = await res.json();
-      if (!res.ok) { setError(data.error || "เข้าสู่ระบบไม่ได้"); return; }
-      await login(data.token, data.role, data.userId, data.status);
-      if (data.status === "pending") { router.replace("/auth/pending" as any); return; }
+      await loginWithEmail(email, password, role as any);
       if (role === "customer") router.replace("/(customer)/home" as any);
       else if (role === "rider") router.replace("/(rider)/home" as any);
       else if (role === "restaurant") router.replace("/(restaurant)/orders" as any);
       else if (role === "admin") router.replace("/(admin)/dashboard" as any);
-    } catch (e) {
-      setError("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้");
-    } finally {
-      setLoading(false);
-    }
+    } catch (e: any) {
+      const msg = e?.message || "";
+      if (msg.includes("invalid-credential") || msg.includes("wrong-password") || msg.includes("user-not-found")) {
+        setError("อีเมลหรือรหัสผ่านไม่ถูกต้อง");
+      } else if (msg.includes("ไม่ใช่")) {
+        setError(msg);
+      } else {
+        setError("เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่");
+      }
+    } finally { setLoading(false); }
   };
 
   const fillDemo = () => {
@@ -74,7 +70,7 @@ export default function LoginScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView contentContainerStyle={[styles.container, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 20), paddingBottom: insets.bottom + (Platform.OS === "web" ? 34 : 20) }]} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.container, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 20), paddingBottom: insets.bottom + 20 }]} keyboardShouldPersistTaps="handled">
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <Feather name="arrow-left" size={22} color={colors.text} />
         </TouchableOpacity>
@@ -114,9 +110,15 @@ export default function LoginScreen() {
             {loading ? <ActivityIndicator color="#000" /> : <Text style={styles.btnText}>เข้าสู่ระบบ</Text>}
           </TouchableOpacity>
 
-          <TouchableOpacity style={[styles.demoBtn, { borderColor: accent }]} onPress={fillDemo}>
+          <TouchableOpacity style={[styles.demoBtn, { borderColor: accent + "66" }]} onPress={fillDemo}>
+            <Feather name="zap" size={14} color={accent} />
             <Text style={[styles.demoBtnText, { color: accent }]}>ใช้ข้อมูลทดสอบ</Text>
           </TouchableOpacity>
+        </View>
+
+        <View style={[styles.firebaseBadge, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Feather name="shield" size={12} color={colors.mutedForeground} />
+          <Text style={[styles.firebaseText, { color: colors.mutedForeground }]}>ระบบ Auth โดย Firebase</Text>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -126,7 +128,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: { flexGrow: 1, paddingHorizontal: 20 },
   backBtn: { marginBottom: 16, width: 40 },
-  header: { alignItems: "center", marginBottom: 32, gap: 8 },
+  header: { alignItems: "center", marginBottom: 28, gap: 8 },
   iconBg: { width: 72, height: 72, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   title: { fontSize: 26, fontFamily: "Inter_700Bold" },
   subtitle: { fontSize: 15, fontFamily: "Inter_500Medium" },
@@ -138,6 +140,8 @@ const styles = StyleSheet.create({
   error: { fontSize: 13, fontFamily: "Inter_400Regular", textAlign: "center" },
   btn: { borderRadius: 14, paddingVertical: 14, alignItems: "center", marginTop: 8 },
   btnText: { fontSize: 16, fontFamily: "Inter_700Bold", color: "#000" },
-  demoBtn: { borderRadius: 14, borderWidth: 1, paddingVertical: 12, alignItems: "center", marginTop: 4 },
+  demoBtn: { flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center", borderRadius: 14, borderWidth: 1, paddingVertical: 12, marginTop: 4 },
   demoBtnText: { fontSize: 14, fontFamily: "Inter_500Medium" },
+  firebaseBadge: { flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center", borderRadius: 10, borderWidth: 1, padding: 10, marginTop: 16 },
+  firebaseText: { fontSize: 11, fontFamily: "Inter_400Regular" },
 });

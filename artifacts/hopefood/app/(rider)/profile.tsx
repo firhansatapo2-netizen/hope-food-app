@@ -1,95 +1,65 @@
 import React from "react";
-import { View, Text, TouchableOpacity, StyleSheet, Platform, ScrollView, Alert } from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet, Platform, ScrollView } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useGetMyRiderProfile, useGetRiderReviews, useUpdateRiderBank, getGetMyRiderProfileQueryKey } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "@/contexts/ThemeContext";
-import { useAuth } from "@/contexts/AuthContext";
 import { ThemeKey, themeNames } from "@/constants/colors";
+import { useAuth } from "@/contexts/AuthContext";
 import { useRouter } from "expo-router";
 
 const ACCENT = "#34D399";
 
 export default function RiderProfile() {
   const { colors, themeKey, setTheme } = useTheme();
-  const { logout } = useAuth();
+  const { logout, profile, firebaseUser } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const qc = useQueryClient();
-
-  const { data: profile } = useGetMyRiderProfile();
-  const { data: reviews } = useGetRiderReviews();
-  const updateBank = useUpdateRiderBank();
 
   const handleLogout = async () => { await logout(); router.replace("/" as any); };
-
-  const handleUpdateBank = () => {
-    Alert.prompt("บัญชีธนาคาร", "กรอกเลขบัญชี", async (account) => {
-      if (account) {
-        await updateBank.mutateAsync({ data: { bankName: "กสิกรไทย", bankAccountNumber: account, accountName: profile?.name || "" } });
-        qc.invalidateQueries({ queryKey: getGetMyRiderProfileQueryKey() });
-      }
-    });
-  };
+  const themePreviewBg: Record<ThemeKey, string> = { hope: "#FFFBF0", night: "#0D0D0D", shine: "#FFFFFF" };
+  const themePreviewDot: Record<ThemeKey, string> = { hope: "#FBBF24", night: "#FBBF24", shine: "#F59E0B" };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={[styles.container, { paddingTop: Platform.OS === "web" ? insets.top + 67 : insets.top + 20, paddingBottom: insets.bottom + (Platform.OS === "web" ? 34 : 100) }]}>
-      <View style={[styles.profileCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <View style={[styles.avatar, { backgroundColor: ACCENT + "22" }]}>
-          <Feather name="user" size={36} color={ACCENT} />
+    <ScrollView style={{ flex: 1, backgroundColor: colors.background }}
+      contentContainerStyle={[styles.container, { paddingTop: Platform.OS === "web" ? insets.top + 67 : insets.top + 20, paddingBottom: insets.bottom + (Platform.OS === "web" ? 34 : 100) }]}>
+
+      <View style={[styles.avatarCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <View style={[styles.avatarCircle, { backgroundColor: ACCENT + "22" }]}>
+          <Feather name="navigation" size={36} color={ACCENT} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={[styles.name, { color: colors.text }]}>{profile?.name || "ไรเดอร์"}</Text>
-          <Text style={[styles.plate, { color: ACCENT }]}>{profile?.licensePlate || "-"}</Text>
+          <Text style={[styles.email, { color: colors.textSecondary }]}>{firebaseUser?.email}</Text>
           <View style={styles.statsRow}>
-            <Feather name="star" size={12} color="#F59E0B" />
-            <Text style={[styles.stat, { color: colors.textSecondary }]}>{(profile?.rating || 0).toFixed(1)}</Text>
-            <Feather name="package" size={12} color={colors.textSecondary} />
-            <Text style={[styles.stat, { color: colors.textSecondary }]}>{profile?.totalDeliveries || 0} ส่ง</Text>
-          </View>
-        </View>
-        <View style={[styles.statusDot, { backgroundColor: profile?.isOnline ? "#22C55E" : "#EF4444" }]} />
-      </View>
-
-      <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>บัญชีธนาคาร</Text>
-        {profile?.bankName ? (
-          <View style={styles.bankInfo}>
-            <Feather name="credit-card" size={16} color={ACCENT} />
-            <Text style={[styles.bankText, { color: colors.text }]}>{profile.bankName} - {profile.bankAccountNumber}</Text>
-          </View>
-        ) : (
-          <TouchableOpacity style={[styles.bankAddBtn, { borderColor: ACCENT }]} onPress={handleUpdateBank}>
-            <Feather name="plus" size={16} color={ACCENT} />
-            <Text style={[styles.bankAddText, { color: ACCENT }]}>ผูกบัญชีธนาคาร</Text>
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {reviews && reviews.length > 0 && (
-        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>รีวิวจากลูกค้า</Text>
-          {reviews.slice(0, 5).map(r => (
-            <View key={r.id} style={[styles.reviewCard, { backgroundColor: colors.surface }]}>
-              <View style={styles.reviewHeader}>
-                <Text style={[styles.reviewName, { color: colors.text }]}>{r.customerName || "ลูกค้า"}</Text>
-                <View style={styles.starsRow}>
-                  {Array(r.rating).fill(0).map((_, i) => <Feather key={i} name="star" size={12} color="#F59E0B" />)}
-                </View>
-              </View>
-              {r.comment && <Text style={[styles.reviewComment, { color: colors.textSecondary }]}>{r.comment}</Text>}
+            <View style={[styles.statBadge, { backgroundColor: ACCENT + "18" }]}>
+              <Feather name="star" size={12} color={ACCENT} />
+              <Text style={[styles.statText, { color: ACCENT }]}>{(profile?.rating || 0).toFixed(1)}</Text>
             </View>
-          ))}
+            <View style={[styles.statBadge, { backgroundColor: colors.primary + "18" }]}>
+              <Feather name="package" size={12} color={colors.primary} />
+              <Text style={[styles.statText, { color: colors.primary }]}>{profile?.totalDeliveries || 0} งาน</Text>
+            </View>
+          </View>
         </View>
-      )}
+      </View>
+
+      <View style={[styles.statusCard, {
+        backgroundColor: profile?.accountStatus === "approved" ? "#22C55E18" : "#F59E0B18",
+        borderColor: profile?.accountStatus === "approved" ? "#22C55E44" : "#F59E0B44"
+      }]}>
+        <Feather name={profile?.accountStatus === "approved" ? "check-circle" : "clock"} size={16}
+          color={profile?.accountStatus === "approved" ? "#22C55E" : "#F59E0B"} />
+        <Text style={[styles.statusText, { color: profile?.accountStatus === "approved" ? "#22C55E" : "#F59E0B" }]}>
+          {profile?.accountStatus === "approved" ? "ได้รับอนุมัติแล้ว" : "รอการอนุมัติ"}
+        </Text>
+      </View>
 
       <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>ธีมแอป</Text>
         {(["hope", "night", "shine"] as ThemeKey[]).map(key => (
           <TouchableOpacity key={key} style={[styles.themeOption, { borderColor: themeKey === key ? ACCENT : colors.border }]} onPress={() => setTheme(key)}>
-            <View style={[styles.themePreview, { backgroundColor: key === "hope" ? "#0D0D0D" : key === "night" ? "#070B14" : "#FAFAFA", borderColor: colors.border }]}>
-              <View style={[styles.themeDot, { backgroundColor: key === "hope" ? "#FBBF24" : key === "night" ? "#818CF8" : "#D97706" }]} />
+            <View style={[styles.themePreview, { backgroundColor: themePreviewBg[key], borderColor: colors.border }]}>
+              <View style={[styles.themeDot, { backgroundColor: themePreviewDot[key] }]} />
             </View>
             <Text style={[styles.themeName, { color: colors.text }]}>{themeNames[key]}</Text>
             {themeKey === key && <Feather name="check" size={16} color={ACCENT} style={{ marginLeft: "auto" }} />}
@@ -97,17 +67,7 @@ export default function RiderProfile() {
         ))}
       </View>
 
-      <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        {[["ระบบช่วยเหลือ", "help-circle"], ["แจ้งปัญหา", "alert-triangle"], ["ติดต่อ support", "message-circle"]].map(([label, icon]) => (
-          <TouchableOpacity key={label} style={styles.menuItem}>
-            <Feather name={icon as keyof typeof Feather.glyphMap} size={18} color={colors.textSecondary} />
-            <Text style={[styles.menuLabel, { color: colors.text }]}>{label}</Text>
-            <Feather name="chevron-right" size={16} color={colors.mutedForeground} style={{ marginLeft: "auto" }} />
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      <TouchableOpacity style={[styles.logoutBtn, { borderColor: colors.destructive }]} onPress={handleLogout}>
+      <TouchableOpacity style={[styles.logoutBtn, { backgroundColor: colors.destructive + "12", borderColor: colors.destructive + "40" }]} onPress={handleLogout}>
         <Feather name="log-out" size={16} color={colors.destructive} />
         <Text style={[styles.logoutText, { color: colors.destructive }]}>ออกจากระบบ</Text>
       </TouchableOpacity>
@@ -117,30 +77,21 @@ export default function RiderProfile() {
 
 const styles = StyleSheet.create({
   container: { paddingHorizontal: 16, gap: 12 },
-  profileCard: { flexDirection: "row", alignItems: "center", gap: 14, borderRadius: 16, borderWidth: 1, padding: 16 },
-  avatar: { width: 64, height: 64, borderRadius: 18, alignItems: "center", justifyContent: "center" },
-  name: { fontSize: 18, fontFamily: "Inter_700Bold" },
-  plate: { fontSize: 14, fontFamily: "Inter_600SemiBold", marginTop: 2 },
-  statsRow: { flexDirection: "row", gap: 6, alignItems: "center", marginTop: 4 },
-  stat: { fontSize: 12, fontFamily: "Inter_400Regular" },
-  statusDot: { width: 12, height: 12, borderRadius: 6 },
+  avatarCard: { flexDirection: "row", gap: 14, borderRadius: 16, borderWidth: 1, padding: 16, alignItems: "center" },
+  avatarCircle: { width: 64, height: 64, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  name: { fontSize: 17, fontFamily: "Inter_700Bold" },
+  email: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
+  statsRow: { flexDirection: "row", gap: 8, marginTop: 8 },
+  statBadge: { flexDirection: "row", gap: 4, alignItems: "center", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
+  statText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  statusCard: { flexDirection: "row", gap: 8, alignItems: "center", borderRadius: 12, borderWidth: 1, padding: 12 },
+  statusText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   section: { borderRadius: 16, borderWidth: 1, padding: 16, gap: 8 },
-  sectionTitle: { fontSize: 12, fontFamily: "Inter_600SemiBold", textTransform: "uppercase", letterSpacing: 1, marginBottom: 4 },
-  bankInfo: { flexDirection: "row", gap: 8, alignItems: "center" },
-  bankText: { fontSize: 14, fontFamily: "Inter_500Medium" },
-  bankAddBtn: { flexDirection: "row", gap: 8, alignItems: "center", borderRadius: 10, borderWidth: 1, borderStyle: "dashed", padding: 12 },
-  bankAddText: { fontSize: 14, fontFamily: "Inter_500Medium" },
-  reviewCard: { borderRadius: 10, padding: 12, gap: 4 },
-  reviewHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  reviewName: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
-  starsRow: { flexDirection: "row", gap: 2 },
-  reviewComment: { fontSize: 13, fontFamily: "Inter_400Regular" },
+  sectionTitle: { fontSize: 11, fontFamily: "Inter_600SemiBold", textTransform: "uppercase", letterSpacing: 1, marginBottom: 4 },
   themeOption: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 12, borderWidth: 1.5, padding: 12 },
-  themePreview: { width: 28, height: 28, borderRadius: 8, alignItems: "center", justifyContent: "center", borderWidth: 1 },
-  themeDot: { width: 10, height: 10, borderRadius: 5 },
+  themePreview: { width: 32, height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center", borderWidth: 1 },
+  themeDot: { width: 12, height: 12, borderRadius: 6 },
   themeName: { fontSize: 14, fontFamily: "Inter_500Medium" },
-  menuItem: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
-  menuLabel: { fontSize: 14, fontFamily: "Inter_400Regular" },
-  logoutBtn: { flexDirection: "row", gap: 8, alignItems: "center", borderRadius: 12, borderWidth: 1, paddingVertical: 12, paddingHorizontal: 20, alignSelf: "center" },
+  logoutBtn: { flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", borderRadius: 12, borderWidth: 1, paddingVertical: 12, paddingHorizontal: 20 },
   logoutText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
 });

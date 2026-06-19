@@ -1,49 +1,34 @@
 import React, { useState } from "react";
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Platform, ScrollView, KeyboardAvoidingView, Alert } from "react-native";
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Platform, ScrollView, KeyboardAvoidingView } from "react-native";
 import { useRouter } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import * as ImagePicker from "expo-image-picker";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useAuth } from "@/contexts/AuthContext";
 
 export default function RegisterRider() {
   const { colors } = useTheme();
-  const { login } = useAuth();
+  const { registerRider } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-
-  const [form, setForm] = useState({ name: "", email: "", phone: "", password: "", licensePlate: "" });
-  const [idCardUri, setIdCardUri] = useState("");
-  const [profileUri, setProfileUri] = useState("");
+  const [form, setForm] = useState({ name: "", email: "", phone: "", licensePlate: "", password: "", confirm: "" });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-
   const set = (k: keyof typeof form) => (v: string) => setForm(p => ({ ...p, [k]: v }));
 
-  const pickImage = async (setter: (v: string) => void) => {
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: "images", quality: 0.8 });
-    if (!res.canceled && res.assets[0]) setter(res.assets[0].uri);
-  };
-
   const handleRegister = async () => {
-    if (!form.name || !form.email || !form.phone || !form.password || !form.licensePlate) {
-      setError("กรุณากรอกข้อมูลให้ครบ"); return;
-    }
+    if (!form.name || !form.email || !form.phone || !form.licensePlate || !form.password) { setError("กรุณากรอกข้อมูลให้ครบ"); return; }
+    if (form.password !== form.confirm) { setError("รหัสผ่านไม่ตรงกัน"); return; }
+    if (form.password.length < 6) { setError("รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร"); return; }
     setLoading(true); setError("");
     try {
-      const domain = process.env.EXPO_PUBLIC_DOMAIN || "localhost";
-      const res = await fetch(`https://${domain}/api/auth/register/rider`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, idCardUrl: idCardUri || null, profilePhotoUrl: profileUri || null, facePhotoUrl: profileUri || null }),
-      });
-      const data = await res.json();
-      if (!res.ok) { setError(data.error || "สมัครไม่ได้"); return; }
-      await login(data.token, data.role, data.userId, data.status);
+      await registerRider({ name: form.name, email: form.email, phone: form.phone, licensePlate: form.licensePlate, password: form.password });
       router.replace("/auth/pending" as any);
-    } catch { setError("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้"); }
-    finally { setLoading(false); }
+    } catch (e: any) {
+      const msg = e?.message || "";
+      if (msg.includes("email-already-in-use")) setError("อีเมลนี้ถูกใช้งานแล้ว");
+      else setError("สมัครสมาชิกไม่สำเร็จ กรุณาลองใหม่");
+    } finally { setLoading(false); }
   };
 
   return (
@@ -52,33 +37,27 @@ export default function RegisterRider() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Feather name="arrow-left" size={22} color={colors.text} />
         </TouchableOpacity>
-        <Text style={[styles.title, { color: colors.text }]}>สมัครไรเดอร์</Text>
-        <Text style={[styles.subtitle, { color: "#34D399" }]}>HopeDrive</Text>
-
+        <View style={styles.header}>
+          <View style={[styles.iconBg, { backgroundColor: "#34D39922" }]}>
+            <Feather name="navigation" size={30} color="#34D399" />
+          </View>
+          <Text style={[styles.title, { color: colors.text }]}>สมัครไรเดอร์</Text>
+          <Text style={[styles.subtitle, { color: "#34D399" }]}>HopeDrive</Text>
+          <Text style={[styles.note, { color: colors.textSecondary }]}>รอการอนุมัติจากแอดมิน 1-2 วันทำการ</Text>
+        </View>
         <View style={[styles.form, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          {[["name","ชื่อ-นามสกุล"], ["email","อีเมล"], ["phone","เบอร์โทรศัพท์"], ["password","รหัสผ่าน"], ["licensePlate","ทะเบียนรถ"]] .map(([key, label]) => (
-            <View key={key}>
-              <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
+          {([["name","ชื่อ-นามสกุล","user","default"], ["email","อีเมล","mail","email-address"], ["phone","เบอร์โทรศัพท์","phone","phone-pad"], ["licensePlate","ทะเบียนรถ","tag","default"], ["password","รหัสผ่าน","lock","default"], ["confirm","ยืนยันรหัสผ่าน","lock","default"]] as const).map(([key, placeholder, icon, kb]) => (
+            <View key={key} style={styles.inputRow}>
+              <Feather name={icon as any} size={16} color={colors.mutedForeground} style={styles.inputIcon} />
               <TextInput
-                style={[styles.input, { backgroundColor: colors.surface, color: colors.text, borderColor: colors.border }]}
+                style={[styles.input, { color: colors.text, borderBottomColor: colors.border }]}
+                placeholder={placeholder} placeholderTextColor={colors.mutedForeground}
                 value={form[key as keyof typeof form]} onChangeText={set(key as keyof typeof form)}
-                placeholder={label} placeholderTextColor={colors.mutedForeground}
-                secureTextEntry={key === "password"} autoCapitalize="none"
-                keyboardType={key === "email" ? "email-address" : key === "phone" ? "phone-pad" : "default"}
+                secureTextEntry={key === "password" || key === "confirm"}
+                keyboardType={kb as any} autoCapitalize="none"
               />
             </View>
           ))}
-
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>เอกสารประกอบ</Text>
-          {[["บัตรประชาชน", idCardUri, setIdCardUri], ["รูปโปรไฟล์ / สแกนใบหน้า", profileUri, setProfileUri]].map(([label, uri, setter]) => (
-            <TouchableOpacity key={label as string} style={[styles.uploadBtn, { borderColor: colors.border, backgroundColor: colors.surface }]} onPress={() => pickImage(setter as (v: string) => void)}>
-              <Feather name={(uri as string) ? "check-circle" : "camera"} size={18} color={(uri as string) ? "#34D399" : colors.textSecondary} />
-              <Text style={[styles.uploadText, { color: (uri as string) ? "#34D399" : colors.textSecondary }]}>
-                {(uri as string) ? `${label}: อัพโหลดแล้ว` : `อัพโหลด${label}`}
-              </Text>
-            </TouchableOpacity>
-          ))}
-
           {error ? <Text style={[styles.error, { color: colors.destructive }]}>{error}</Text> : null}
           <TouchableOpacity style={[styles.btn, { backgroundColor: "#34D399" }]} onPress={handleRegister} disabled={loading}>
             {loading ? <ActivityIndicator color="#000" /> : <Text style={styles.btnText}>ส่งใบสมัคร</Text>}
@@ -91,16 +70,17 @@ export default function RegisterRider() {
 
 const styles = StyleSheet.create({
   container: { flexGrow: 1, paddingHorizontal: 20 },
-  backBtn: { marginBottom: 16, width: 40 },
-  title: { fontSize: 26, fontFamily: "Inter_700Bold" },
-  subtitle: { fontSize: 18, fontFamily: "Inter_600SemiBold", marginTop: 4, marginBottom: 20 },
-  form: { borderRadius: 20, borderWidth: 1, padding: 20, gap: 8 },
-  label: { fontSize: 13, fontFamily: "Inter_500Medium", marginBottom: 4 },
-  input: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 11, fontSize: 15, fontFamily: "Inter_400Regular" },
-  sectionTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold", marginTop: 8 },
-  uploadBtn: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 12, borderWidth: 1, padding: 14 },
-  uploadText: { fontSize: 14, fontFamily: "Inter_400Regular" },
-  error: { fontSize: 13, textAlign: "center" },
-  btn: { borderRadius: 14, paddingVertical: 14, alignItems: "center", marginTop: 8 },
+  backBtn: { marginBottom: 12, width: 40 },
+  header: { alignItems: "center", marginBottom: 24, gap: 6 },
+  iconBg: { width: 64, height: 64, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  title: { fontSize: 24, fontFamily: "Inter_700Bold" },
+  subtitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  note: { fontSize: 12, fontFamily: "Inter_400Regular", textAlign: "center" },
+  form: { borderRadius: 20, borderWidth: 1, padding: 20, gap: 4 },
+  inputRow: { flexDirection: "row", alignItems: "center", paddingVertical: 4 },
+  inputIcon: { marginRight: 10, width: 20 },
+  input: { flex: 1, fontSize: 15, fontFamily: "Inter_400Regular", paddingVertical: 10, borderBottomWidth: 1 },
+  error: { fontSize: 13, textAlign: "center", marginTop: 4 },
+  btn: { borderRadius: 14, paddingVertical: 14, alignItems: "center", marginTop: 12 },
   btnText: { fontSize: 16, fontFamily: "Inter_700Bold", color: "#000" },
 });
